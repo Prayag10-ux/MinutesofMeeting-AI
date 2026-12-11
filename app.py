@@ -7,14 +7,14 @@ from datetime import datetime
 from transcription import transcribe_audio
 from mom_generator import generate_mom
 from document_generator import create_mom_document
-
+from supabase_client import upload_file, save_meeting
 
 # ============================================================
 # PAGE CONFIG
 # ============================================================
 
 st.set_page_config(
-    page_title="MoM AI — Faculty Meeting Intelligence",
+    page_title="AISAT Intellidoc",
     page_icon="◈",
     layout="wide",
     initial_sidebar_state="collapsed"
@@ -449,7 +449,7 @@ ui_html(
 
                     text-transform:uppercase;
                 ">
-                    MoM AI
+                    AISAT Intellidoc
                 </div>
 
                 <div style="
@@ -2018,6 +2018,46 @@ if audio:
             ) as file:
 
                 docx_data = file.read()
+
+                # Save meeting details, photo and document to Supabase
+        try:
+            DOCX_MIME = (
+                "application/vnd.openxmlformats-officedocument."
+                "wordprocessingml.document"
+            )
+
+            photo_path_db = upload_file(
+                "meeting-photos",
+                photo.getvalue(),
+                photo.name,
+                photo.type or "image/jpeg"
+            )
+
+            document_path_db = upload_file(
+                "meeting-documents",
+                docx_data,
+                "Faculty_MoM.docx",
+                DOCX_MIME
+            )
+
+            save_meeting({
+                "meeting_title": meeting_title,
+                "meeting_date": meeting_date.isoformat(),
+                "meeting_time": meeting_time,
+                "venue": location,
+                "mode": mode,
+                "participants": participants,
+                "absentees": absentees,
+                "transcript": transcript,
+                "minutes": mom,
+                "photo_path": photo_path_db,
+                "document_path": document_path_db
+            })
+
+            st.success("Meeting saved to Supabase.")
+
+        except Exception as e:
+            st.warning(f"Supabase save failed: {e}. You can still download the document.")        
 
 
         info_card(
